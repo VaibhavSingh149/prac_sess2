@@ -1,0 +1,43 @@
+# .github/workflows/ci-pipeline.yml
+
+name: Java CI with Secret Scan and Docker Build 🐳
+
+on: [push, pull_request]
+
+jobs:
+  # ---- JOB 1: Scan for Secrets ----
+  scan-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install git-secrets
+        run: |
+          git clone https://github.com/awslabs/git-secrets.git
+          cd git-secrets
+          sudo make install
+          cd ..
+          rm -rf git-secrets
+
+      - name: Configure git-secrets
+        run: |
+          git secrets --install
+          git secrets --register-aws
+          git secrets --add '.*PASSWORD.*'
+
+      - name: Scan for secrets
+        run: git secrets --scan -r --skip-files '.github/workflows/ci-pipeline.yml' .
+
+  # ---- JOB 2: Build Docker Image ----
+  build-docker:
+    # This is the key part! This job will only run if the 'scan-secrets' job completes successfully.
+    needs: scan-secrets
+    
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build the Docker image
+        run: docker build -t my-java-app:latest .
