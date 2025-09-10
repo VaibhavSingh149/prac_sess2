@@ -26,14 +26,20 @@ jobs:
           git secrets --register-aws
           git secrets --add '.*PASSWORD.*'
 
+      # New Step: Create an allowed list for known false positives.
+      - name: Create allowed list for false positives
+        run: |
+          # We tell git-secrets to ignore the line in our workflow where we define the rule.
+          # This creates a .gitallowed file at the root of the repository.
+          echo "git secrets --add '.*PASSWORD.*'" >> .gitallowed
+      
+      # The scan command is now simpler. It will automatically use the .gitallowed file.
       - name: Scan for secrets
-        run: git secrets --scan -r --skip-files '.github/workflows/ci-pipeline.yml' .
+        run: git secrets --scan -r .
 
   # ---- JOB 2: Build Docker Image ----
   build-docker:
-    # This is the key part! This job will only run if the 'scan-secrets' job completes successfully.
     needs: scan-secrets
-    
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
